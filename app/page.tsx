@@ -1,66 +1,115 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+"use client";
+
+import { useState, useEffect, FormEvent } from "react";
+import type { Recipe } from "@/types/recipe";
 
 export default function Home() {
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [title, setTitle] = useState<string>("");
+  const [body, setBody] = useState<string>("");
+  const [editing, setEditing] = useState<number | null>(null);
+
+  async function fetchRecipes() {
+    const res = await fetch("/api/recipes");
+    const data: Recipe[] = await res.json();
+    setRecipes(data);
+  }
+
+  useEffect(() => {
+    fetchRecipes();
+  }, []);
+
+  async function addRecipe(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    await fetch("/api/recipes", {
+      method: "POST",
+      body: JSON.stringify({ title, body }),
+    });
+
+    setTitle("");
+    setBody("");
+    fetchRecipes();
+  }
+
+  async function updateRecipe(id: number) {
+    await fetch(`/api/recipes/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({ title, body }),
+    });
+
+    setEditing(null);
+    setTitle("");
+    setBody("");
+    fetchRecipes();
+  }
+
+  async function deleteRecipe(id: number) {
+    await fetch(`/api/recipes/${id}`, {
+      method: "DELETE",
+    });
+
+    fetchRecipes();
+  }
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div style={{ padding: "40px", display: "flex", gap: "40px" }}>
+      <form
+        onSubmit={(e) =>
+          editing ? (e.preventDefault(), updateRecipe(editing)) : addRecipe(e)
+        }
+      >
+        <h2>{editing ? "Edit Recipe" : "Add Recipe"}</h2>
+
+        <input
+          placeholder="Recipe title"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          required
         />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.tsx file.</h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+
+        <textarea
+          placeholder="Recipe description"
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          required
+        />
+
+        <button type="submit">
+          {editing ? "Save Changes" : "Add Recipe"}
+        </button>
+      </form>
+
+      {/* LIST */}
+      <div>
+        <h2>All Recipes</h2>
+
+        {recipes.map((r) => (
+          <div
+            key={r.id}
+            style={{
+              border: "1px solid #ccc",
+              padding: "10px",
+              marginBottom: "10px",
+            }}
           >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+            <h3>{r.title}</h3>
+            <p>{r.body}</p>
+
+            <button
+              onClick={() => {
+                setEditing(r.id);
+                setTitle(r.title);
+                setBody(r.body);
+              }}
+            >
+              Edit
+            </button>
+
+            <button onClick={() => deleteRecipe(r.id)}>Delete</button>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
